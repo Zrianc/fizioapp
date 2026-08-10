@@ -461,6 +461,25 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .plan-vjezba-name { flex: 1; font-size: 0.875rem; font-weight: 500; }
 .plan-vjezba-info { font-size: 0.75rem; color: var(--grey-mid); font-weight: 600; }
 
+.plan-vjezba-add-row {
+  background: var(--teal-lighter);
+  border: 1px solid rgba(0,168,157,0.2);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 6px;
+}
+.plan-vjezba-add-row .plan-vjezba-sel { margin-bottom: 6px; }
+.plan-vjezba-fields-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.plan-vjezba-field-label {
+  font-size: 0.7rem;
+  color: var(--grey-mid);
+  font-weight: 600;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 2px;
+}
+.plan-vjezba-remove-btn { margin-top: 6px; }
+
 /* Moj plan */
 .moj-plan-empty {
   text-align: center;
@@ -526,6 +545,107 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .vjezba-pacijent-opis { font-size: 0.85rem; color: var(--grey-mid); margin-bottom: 14px; line-height: 1.6; }
 .vjezba-pacijent-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
+/* VAS ljestvica boli */
+.vas-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+.vas-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.vas-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--grey-dark);
+}
+.vas-value {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--teal-dark);
+  background: var(--teal-light);
+  padding: 2px 10px;
+  border-radius: 20px;
+  min-width: 28px;
+  text-align: center;
+}
+.vas-slider {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(90deg, var(--teal) 0%, #f0c040 50%, var(--danger) 100%);
+  outline: none;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+.vas-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 3px solid var(--grey-dark);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.vas-slider::-moz-range-thumb {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 3px solid var(--grey-dark);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.vas-scale-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--grey-light);
+  margin-bottom: 10px;
+}
+.vas-komentar { margin-bottom: 10px; min-height: 56px; }
+.vas-save-btn { width: 100%; justify-content: center; }
+.vas-history { margin-top: 14px; }
+.vas-history-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--grey-mid);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.vas-entry {
+  background: var(--grey-bg);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  margin-bottom: 6px;
+}
+.vas-entry-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vas-entry-vas {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  color: var(--white);
+}
+.vas-badge-low { background: var(--teal); }
+.vas-badge-mid { background: #d99a1f; }
+.vas-badge-high { background: var(--danger); }
+.vas-entry-vjezba { font-size: 0.75rem; font-weight: 600; color: var(--grey-dark); }
+.vas-entry-date { font-size: 0.72rem; color: var(--grey-mid); margin-left: auto; }
+.vas-entry-komentar { font-size: 0.8rem; color: var(--grey-mid); margin-top: 4px; line-height: 1.5; }
+.vas-entry-admin { border-left: 3px solid var(--teal); }
+
 /* Toast */
 .toast {
   position: fixed;
@@ -590,6 +710,21 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .plan-mini-name { font-size: 0.875rem; font-weight: 600; }
 .plan-mini-count { font-size: 0.75rem; color: var(--grey-mid); margin-top: 2px; }
 
+.kategorija-item {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.15s;
+}
+.kategorija-item:hover { border-color: var(--border-mid); }
+.kategorija-item-name { font-size: 0.875rem; font-weight: 600; }
+.kategorija-item-count { font-size: 0.75rem; color: var(--grey-mid); }
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--grey-bg); }
@@ -597,17 +732,71 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--teal); }
 
 /* Responsive */
+@media (max-width: 1024px) {
+  .app-main { padding: 24px 18px 60px; }
+  .header-inner { padding: 0 18px; }
+}
+
 @media (max-width: 768px) {
-  .header-inner { padding: 0 14px; gap: 12px; }
+  .header-inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 14px;
+    row-gap: 10px;
+    justify-content: space-between;
+  }
   .header-title-sub { display: none; }
   .app-main { padding: 16px 14px 60px; }
   .cards-grid { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
   .modal-box { padding: 20px; }
   .user-name { display: none; }
+
+  .header-nav {
+    order: 3;
+    width: 100%;
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .header-nav::-webkit-scrollbar { display: none; }
+
+  .pacijent-actions,
+  .vjezba-actions,
+  .plan-actions,
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+  .pacijent-actions { justify-content: flex-start; }
+
+  .plan-vjezba-fields-grid { grid-template-columns: 1fr 1fr; }
+
+  .toast {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    max-width: none;
+    text-align: center;
+  }
+
+  .detalji-row { flex-wrap: wrap; }
+  .detalji-label { min-width: 0; }
 }
+
 @media (max-width: 480px) {
   .nav-tab { padding: 6px 10px; font-size: 0.8rem; }
+  .login-card { padding: 32px 22px; }
+  .login-logo-mark { width: 96px; height: 64px; }
+  .view-header h2 { font-size: 1.1rem; }
+  .plan-vjezba-fields-grid { grid-template-columns: 1fr; }
+  .header-logo-icon { width: 40px; height: 28px; }
+  .header-title-main { font-size: 0.92rem; }
+  .kalendar-day { font-size: 0.72rem; }
+  .btn { padding: 8px 14px; font-size: 0.82rem; }
+  .btn-sm { padding: 5px 9px; font-size: 0.74rem; }
 }
 
 /* ===== MULTI-ROLE ADDITIONS ===== */

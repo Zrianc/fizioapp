@@ -16,6 +16,40 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+// ===== EMAILJS (slanje emaila novim pacijentima) =====
+// 1. Napravi besplatan račun na https://www.emailjs.com
+// 2. Dodaj "Email Service" (npr. Gmail) -> dobiješ SERVICE_ID
+// 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{app_link}} -> dobiješ TEMPLATE_ID
+// 4. U Account > General nađi svoj "Public Key"
+// 5. Upiši sva tri ispod i promijeni APP_LINK na stvarni link tvoje aplikacije
+const EMAILJS_PUBLIC_KEY = "YOUR_EMAILJS_PUBLIC_KEY";
+const EMAILJS_SERVICE_ID = "YOUR_EMAILJS_SERVICE_ID";
+const EMAILJS_TEMPLATE_ID = "YOUR_EMAILJS_TEMPLATE_ID";
+const APP_LINK = "https://fizioterapeut-app.web.app"; // <-- promijeni na stvarni link aplikacije
+
+if (window.emailjs) {
+  emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+}
+
+async function posaljiDobrodoslicuPacijentu(ime, email, lozinka) {
+  if (!window.emailjs || EMAILJS_PUBLIC_KEY.startsWith('YOUR_')) {
+    console.warn('EmailJS nije konfiguriran - email nije poslan.');
+    return;
+  }
+  try {
+    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+      to_email: email,
+      to_name: ime,
+      username: email,
+      password: lozinka,
+      app_link: APP_LINK
+    });
+  } catch (e) {
+    console.error('Slanje emaila nije uspjelo:', e);
+    showToast('Pacijent dodan, ali email s podacima nije poslan', 'error');
+  }
+}
+
 // ===== STATE =====
 let currentUser = null;
 let currentUserRole = null; // 'superadmin' | 'fizioterapeut' | 'pacijent'
@@ -27,6 +61,7 @@ let allPlanovi = [];
 let planVjezbeIds = [];
 let editingPlanId = null;
 let editingVjezbaId = null;
+let editingFizioterapeutId = null;
 
 // ===== AUTH =====
 onAuthStateChanged(auth, async (user) => {
@@ -169,12 +204,14 @@ function renderFizioterapeuti() {
     return;
   }
   container.innerHTML = allFizioterapeuti.map(f => `
-    <div class="pacijent-card">
+    <div class="pacijent-card" onclick="openFizioterapeutDetalji('${f.id}')">
       <div class="pacijent-avatar">${f.ime?.charAt(0).toUpperCase() || '?'}</div>
       <div class="pacijent-name">${escHtml(f.ime)}</div>
       <div class="pacijent-email">${escHtml(f.email)}</div>
       ${f.specijalizacija ? `<div class="pacijent-napomena">${escHtml(f.specijalizacija)}</div>` : ''}
-      <div class="pacijent-actions">
+      <div class="pacijent-actions" onclick="event.stopPropagation()">
+        <button class="btn btn-secondary btn-sm" onclick="openFizioterapeutDetalji('${f.id}')">Pregled</button>
+        <button class="btn btn-secondary btn-sm" onclick="editFizioterapeut('${f.id}')">Uredi</button>
         <button class="btn btn-danger btn-sm" onclick="deleteFizioterapeut('${f.id}')">Obriši</button>
       </div>
     </div>
@@ -182,12 +219,30 @@ function renderFizioterapeuti() {
 }
 
 document.getElementById('addFizioterapeutBtn')?.addEventListener('click', () => {
+  editingFizioterapeutId = null;
+  document.getElementById('modalFizioterapeut').querySelector('.modal-header h3').textContent = 'Novi fizioterapeut';
   document.getElementById('fizioterapeutIme').value = '';
   document.getElementById('fizioterapeutEmail').value = '';
+  document.getElementById('fizioterapeutEmail').disabled = false;
   document.getElementById('fizioterapeutLozinka').value = '';
+  document.getElementById('fizioterapeutLozinka').closest('.form-group').style.display = '';
   document.getElementById('fizioterapeutSpecijalizacija').value = '';
   openModal('modalFizioterapeut');
 });
+
+window.editFizioterapeut = function(id) {
+  const f = allFizioterapeuti.find(x => x.id === id);
+  if (!f) return;
+  editingFizioterapeutId = id;
+  document.getElementById('modalFizioterapeut').querySelector('.modal-header h3').textContent = 'Uredi fizioterapeuta';
+  document.getElementById('fizioterapeutIme').value = f.ime || '';
+  document.getElementById('fizioterapeutEmail').value = f.email || '';
+  document.getElementById('fizioterapeutEmail').disabled = true; // email se ne mijenja ovdje (vezan za Auth račun)
+  document.getElementById('fizioterapeutLozinka').value = '';
+  document.getElementById('fizioterapeutLozinka').closest('.form-group').style.display = 'none'; // lozinka se ne mijenja ovdje
+  document.getElementById('fizioterapeutSpecijalizacija').value = f.specijalizacija || '';
+  openModal('modalFizioterapeut');
+}
 
 document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async () => {
   const ime = document.getElementById('fizioterapeutIme').value.trim();
@@ -195,6 +250,21 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
   const lozinka = document.getElementById('fizioterapeutLozinka').value;
   const specijalizacija = document.getElementById('fizioterapeutSpecijalizacija').value.trim();
 
+  if (editingFizioterapeutId) {
+    // ===== UREĐIVANJE POSTOJEĆEG =====
+    if (!ime) { showToast('Unesite ime', 'error'); return; }
+    try {
+      await updateDoc(doc(db, 'fizioterapeuti', editingFizioterapeutId), { ime, specijalizacija });
+      closeModal('modalFizioterapeut');
+      await loadFizioterapeuti();
+      showToast('Fizioterapeut ažuriran!', 'success');
+    } catch(e) {
+      showToast('Greška: ' + e.message, 'error');
+    }
+    return;
+  }
+
+  // ===== NOVI FIZIOTERAPEUT =====
   if (!ime || !email || !lozinka) { showToast('Popunite sva polja', 'error'); return; }
   if (lozinka.length < 6) { showToast('Lozinka mora imati min. 6 znakova', 'error'); return; }
 
@@ -220,10 +290,58 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
 });
 
 window.deleteFizioterapeut = async function(id) {
-  if (!confirm('Obrisati fizioterapeuta?')) return;
+  if (!confirm('Obrisati fizioterapeuta? Njegovi pacijenti i vježbe ostat će u sustavu, ali će izgubiti dodijeljenog fizioterapeuta.')) return;
   await deleteDoc(doc(db, 'fizioterapeuti', id));
+  closeModal('modalFizioterapeutDetalji');
   await loadFizioterapeuti();
   showToast('Fizioterapeut obrisan');
+}
+
+// ===== SUPER-ADMIN: DETALJI FIZIOTERAPEUTA =====
+window.openFizioterapeutDetalji = async function(id) {
+  const f = allFizioterapeuti.find(x => x.id === id);
+  if (!f) return;
+
+  document.getElementById('fizioterapeutDetaljiNaslov').textContent = f.ime;
+  document.getElementById('fizioterapeutDetaljiContent').innerHTML = '<p style="color:var(--grey-mid);">Učitavanje...</p>';
+  openModal('modalFizioterapeutDetalji');
+
+  try {
+    const [pacSnap, vjezSnap] = await Promise.all([
+      getDocs(query(collection(db, 'pacijenti'), where('fizioterapeutId', '==', id))),
+      getDocs(query(collection(db, 'vjezbe'), where('fizioterapeutId', '==', id)))
+    ]);
+    const pacijenti = pacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const vjezbeBroj = vjezSnap.size;
+
+    document.getElementById('fizioterapeutDetaljiContent').innerHTML = `
+      <div class="pacijent-detalji-info">
+        <div class="detalji-row"><span class="detalji-label">Email:</span><span>${escHtml(f.email)}</span></div>
+        ${f.specijalizacija ? `<div class="detalji-row"><span class="detalji-label">Specijalizacija:</span><span>${escHtml(f.specijalizacija)}</span></div>` : ''}
+        <div class="detalji-row"><span class="detalji-label">Vježbi dodao:</span><span>${vjezbeBroj}</span></div>
+        <div class="detalji-row"><span class="detalji-label">Pacijenata:</span><span>${pacijenti.length}</span></div>
+      </div>
+      <div class="planovi-pacijenta">
+        <h4>Pacijenti (${pacijenti.length})</h4>
+        ${pacijenti.length === 0
+          ? '<p style="color:var(--grey-mid);font-size:.85rem;margin-bottom:12px;">Nema dodijeljenih pacijenata.</p>'
+          : pacijenti.map(p => `
+              <div class="plan-mini">
+                <div>
+                  <div class="plan-mini-name">${escHtml(p.ime)}</div>
+                  <div class="plan-mini-count">${escHtml(p.email)}</div>
+                </div>
+              </div>`).join('')
+        }
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('modalFizioterapeutDetalji'); editFizioterapeut('${f.id}')">Uredi</button>
+        <button class="btn btn-danger" onclick="deleteFizioterapeut('${f.id}')">Obriši fizioterapeuta</button>
+      </div>
+    `;
+  } catch(e) {
+    document.getElementById('fizioterapeutDetaljiContent').innerHTML = `<p style="color:var(--danger);">Greška: ${e.message}</p>`;
+  }
 }
 
 // ===== SUPER-ADMIN: SVI PACIJENTI =====
@@ -349,9 +467,11 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
       kreiran: new Date().toISOString()
     });
 
+    await posaljiDobrodoslicuPacijentu(ime, email, lozinka);
+
     closeModal('modalPacijent');
     await loadPacijenti();
-    showToast('Pacijent dodan!', 'success');
+    showToast('Pacijent dodan! Email s podacima poslan.', 'success');
   } catch(e) {
     showToast(e.code === 'auth/email-already-in-use' ? 'Email je već u upotrebi' : 'Greška: ' + e.message, 'error');
   }
@@ -377,8 +497,11 @@ window.openPacijentDetalji = async function(pacijentId) {
 
   try {
     const q = query(collection(db, 'planovi'), where('pacijentId', '==', pacijentId));
-    const snap = await getDocs(q);
+    const ocjeneQ = query(collection(db, 'ocjene'), where('pacijentId', '==', pacijentId));
+    const [snap, ocjeneSnap] = await Promise.all([getDocs(q), getDocs(ocjeneQ)]);
     const planovi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const ocjene = ocjeneSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.kreirano || '').localeCompare(a.kreirano || ''));
 
     document.getElementById('pacijentDetaljiContent').innerHTML = `
       <div class="pacijent-detalji-info">
@@ -407,6 +530,21 @@ window.openPacijentDetalji = async function(pacijentId) {
         }
         ${isMoj ? `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="closeModal('modalPacijentDetalji'); openNoviPlanZaPacijenta('${pacijentId}')">+ Dodaj plan</button>` : '<p style="font-size:.78rem;color:var(--grey-mid);margin-top:8px;">Samo odgovorni fizioterapeut može dodavati planove.</p>'}
       </div>
+      <div class="planovi-pacijenta" style="margin-top:24px;">
+        <h4>Ocjene boli i komentari pacijenta (${ocjene.length})</h4>
+        ${ocjene.length === 0
+          ? '<p style="color:var(--grey-mid);font-size:.85rem;">Pacijent još nije unio nijednu ocjenu boli.</p>'
+          : ocjene.slice(0, 15).map(o => `
+              <div class="vas-entry vas-entry-admin">
+                <div class="vas-entry-top">
+                  <span class="vas-entry-vas vas-badge-${o.vas >= 7 ? 'high' : o.vas >= 4 ? 'mid' : 'low'}">VAS ${o.vas}/10</span>
+                  <span class="vas-entry-vjezba">${escHtml(o.vjezbaNaziv || '')}</span>
+                  <span class="vas-entry-date">${formatDatumHr(o.datum)}</span>
+                </div>
+                ${o.komentar ? `<div class="vas-entry-komentar">${escHtml(o.komentar)}</div>` : ''}
+              </div>`).join('')
+        }
+      </div>
     `;
   } catch(e) {
     document.getElementById('pacijentDetaljiContent').innerHTML = `<p style="color:var(--danger);">Greška: ${e.message}</p>`;
@@ -422,15 +560,115 @@ async function loadVjezbe() {
     const snap = await getDocs(collection(db, 'vjezbe'));
     allVjezbe = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (allFizioterapeuti.length === 0) await loadFizioterapeuti();
+    if (allKategorije.length === 0) await loadKategorije();
     renderVjezbe(allVjezbe);
   } catch(e) { showToast('Greška pri učitavanju vježbi', 'error'); }
 }
 
-const kategorijeLabels = {
-  ledja: 'Leđa', ramena: 'Ramena', noge: 'Noge', kuk: 'Kuk',
-  koljeno: 'Koljeno', stopalo: 'Stopalo/Gležanj', vrat: 'Vrat',
-  core: 'Core/Trbuh', opce: 'Opće'
-};
+let allKategorije = []; // [{id, naziv}]
+let kategorijeLabels = {}; // {id: naziv} - popunjava se iz allKategorije
+
+const DEFAULT_KATEGORIJE = [
+  { id: 'ledja', naziv: 'Leđa' },
+  { id: 'ramena', naziv: 'Ramena' },
+  { id: 'noge', naziv: 'Noge' },
+  { id: 'kuk', naziv: 'Kuk' },
+  { id: 'koljeno', naziv: 'Koljeno' },
+  { id: 'stopalo', naziv: 'Stopalo i gležanj' },
+  { id: 'vrat', naziv: 'Vrat' },
+  { id: 'core', naziv: 'Core / Trbuh' },
+  { id: 'opce', naziv: 'Opće' }
+];
+
+function slugify(str) {
+  return String(str).trim().toLowerCase()
+    .replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z').replace(/đ/g, 'dj')
+    .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || ('kat-' + Date.now());
+}
+
+async function loadKategorije() {
+  try {
+    const snap = await getDocs(collection(db, 'kategorije'));
+    if (snap.empty) {
+      // Prvi put - napuni zadanim kategorijama radi kompatibilnosti s postojećim vježbama
+      for (const k of DEFAULT_KATEGORIJE) {
+        await setDoc(doc(db, 'kategorije', k.id), { naziv: k.naziv, kreirano: new Date().toISOString() });
+      }
+      allKategorije = DEFAULT_KATEGORIJE.map(k => ({ ...k }));
+    } else {
+      allKategorije = snap.docs.map(d => ({ id: d.id, naziv: d.data().naziv }))
+        .sort((a, b) => a.naziv.localeCompare(b.naziv, 'hr'));
+    }
+    kategorijeLabels = {};
+    allKategorije.forEach(k => { kategorijeLabels[k.id] = k.naziv; });
+  } catch(e) {
+    console.error('Greška pri učitavanju kategorija:', e);
+  }
+}
+
+function populateKategorijeSelect(selectedId) {
+  const sel = document.getElementById('vjezbaKategorija');
+  if (!sel) return;
+  sel.innerHTML = allKategorije.map(k => `<option value="${escHtml(k.id)}">${escHtml(k.naziv)}</option>`).join('');
+  if (selectedId) sel.value = selectedId;
+}
+
+document.getElementById('manageKategorijeBtn')?.addEventListener('click', () => {
+  document.getElementById('novaKategorijaNaziv').value = '';
+  renderKategorijeList();
+  openModal('modalKategorije');
+});
+
+function renderKategorijeList() {
+  const wrap = document.getElementById('kategorijeListWrap');
+  if (!wrap) return;
+  if (allKategorije.length === 0) {
+    wrap.innerHTML = `<p style="color:var(--grey-mid);font-size:.85rem;">Nema kategorija.</p>`;
+    return;
+  }
+  wrap.innerHTML = allKategorije.map(k => {
+    const broj = allVjezbe.filter(v => v.kategorija === k.id).length;
+    return `
+      <div class="kategorija-item">
+        <div>
+          <div class="kategorija-item-name">${escHtml(k.naziv)}</div>
+          <div class="kategorija-item-count">${broj} vježbi</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteKategorija('${k.id}')">Obriši</button>
+      </div>`;
+  }).join('');
+}
+
+document.getElementById('dodajKategorijuBtn')?.addEventListener('click', async () => {
+  const naziv = document.getElementById('novaKategorijaNaziv').value.trim();
+  if (!naziv) { showToast('Unesite naziv kategorije', 'error'); return; }
+  const id = slugify(naziv);
+  if (allKategorije.some(k => k.id === id)) { showToast('Kategorija s tim nazivom već postoji', 'error'); return; }
+  try {
+    await setDoc(doc(db, 'kategorije', id), { naziv, kreirano: new Date().toISOString(), dodaoId: currentUser.uid });
+    await loadKategorije();
+    renderKategorijeList();
+    populateKategorijeSelect();
+    document.getElementById('novaKategorijaNaziv').value = '';
+    showToast('Kategorija dodana!', 'success');
+  } catch(e) { showToast('Greška: ' + e.message, 'error'); }
+});
+
+window.deleteKategorija = async function(id) {
+  const broj = allVjezbe.filter(v => v.kategorija === id).length;
+  const poruka = broj > 0
+    ? `${broj} vježbi koristi ovu kategoriju. Obrisati je svejedno?`
+    : 'Obrisati kategoriju?';
+  if (!confirm(poruka)) return;
+  try {
+    await deleteDoc(doc(db, 'kategorije', id));
+    await loadKategorije();
+    renderKategorijeList();
+    populateKategorijeSelect();
+    renderVjezbe(allVjezbe);
+    showToast('Kategorija obrisana');
+  } catch(e) { showToast('Greška: ' + e.message, 'error'); }
+}
 
 function renderVjezbe(lista) {
   const container = document.getElementById('vjezbeList');
@@ -471,23 +709,25 @@ document.getElementById('vjezbaSearch')?.addEventListener('input', e => {
   renderVjezbe(allVjezbe.filter(v => v.naziv?.toLowerCase().includes(q) || v.opis?.toLowerCase().includes(q)));
 });
 
-document.getElementById('addVjezbaBtn')?.addEventListener('click', () => {
+document.getElementById('addVjezbaBtn')?.addEventListener('click', async () => {
+  if (allKategorije.length === 0) await loadKategorije();
   editingVjezbaId = null;
   document.getElementById('modalVjezbaTitle').textContent = 'Nova vježba';
   ['vjezbaName','vjezbaOpis','vjezbaVideo'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('vjezbaKategorija').value = 'opce';
+  populateKategorijeSelect('opce');
   openModal('modalVjezba');
 });
 
-window.editVjezba = function(id) {
+window.editVjezba = async function(id) {
   const v = allVjezbe.find(x => x.id === id);
   if (!v) return;
+  if (allKategorije.length === 0) await loadKategorije();
   editingVjezbaId = id;
   document.getElementById('modalVjezbaTitle').textContent = 'Uredi vježbu';
   document.getElementById('vjezbaName').value = v.naziv || '';
   document.getElementById('vjezbaOpis').value = v.opis || '';
   document.getElementById('vjezbaVideo').value = v.video || '';
-  document.getElementById('vjezbaKategorija').value = v.kategorija || 'opce';
+  populateKategorijeSelect(v.kategorija || 'opce');
   openModal('modalVjezba');
 }
 
@@ -607,18 +847,18 @@ document.getElementById('dodajVjezbuPlanBtn')?.addEventListener('click', () => {
   const opts = allVjezbe.map(v => `<option value="${v.id}">${escHtml(v.naziv)}</option>`).join('');
   const container = document.getElementById('planVjezbeList');
   const row = document.createElement('div');
-  row.style.cssText = 'background:var(--teal-lighter);border:1px solid rgba(0,168,157,0.2);border-radius:6px;padding:10px;margin-bottom:6px;';
+  row.className = 'plan-vjezba-add-row';
   row.innerHTML = `
-    <select class="form-input plan-vjezba-sel" style="margin-bottom:6px;"><option value="">-- odaberi vježbu --</option>${opts}</select>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
-      <div><label style="font-size:.7rem;color:var(--grey-mid);font-weight:600;text-transform:uppercase;">Serije</label>
+    <select class="form-input plan-vjezba-sel">${'<option value="">-- odaberi vježbu --</option>'}${opts}</select>
+    <div class="plan-vjezba-fields-grid">
+      <div><label class="plan-vjezba-field-label">Serije</label>
         <input type="number" class="form-input plan-vjezba-serije" value="3" min="1" /></div>
-      <div><label style="font-size:.7rem;color:var(--grey-mid);font-weight:600;text-transform:uppercase;">Ponavljanja</label>
+      <div><label class="plan-vjezba-field-label">Ponavljanja</label>
         <input type="number" class="form-input plan-vjezba-ponavlja" value="10" min="1" /></div>
-      <div><label style="font-size:.7rem;color:var(--grey-mid);font-weight:600;text-transform:uppercase;">Trajanje (sek)</label>
+      <div><label class="plan-vjezba-field-label">Trajanje (sek)</label>
         <input type="number" class="form-input plan-vjezba-trajanje" value="0" min="0" /></div>
     </div>
-    <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="this.parentElement.remove(); updatePlanVjezbeIds()">Ukloni</button>
+    <button class="btn btn-danger btn-sm plan-vjezba-remove-btn" onclick="this.parentElement.remove(); updatePlanVjezbeIds()">Ukloni</button>
   `;
   container.appendChild(row);
 });
@@ -684,6 +924,7 @@ async function loadMojPlan() {
   const container = document.getElementById('mojPlanContent');
   container.innerHTML = '<p style="color:var(--grey-mid);">Učitavanje...</p>';
   try {
+    if (allKategorije.length === 0) await loadKategorije();
     const q = query(collection(db, 'planovi'), where('pacijentId', '==', currentUser.uid));
     const snap = await getDocs(q);
     const planovi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -710,6 +951,17 @@ async function loadMojPlan() {
       if (fSnap.exists()) fizioIme = fSnap.data().ime;
     }
 
+    // Dohvati prethodne ocjene boli/komentare ovog pacijenta
+    const ocjeneSnap = await getDocs(query(collection(db, 'ocjene'), where('pacijentId', '==', currentUser.uid)));
+    const ocjeneMap = {};
+    ocjeneSnap.docs.forEach(d => {
+      const o = { id: d.id, ...d.data() };
+      const key = `${o.planId}_${o.vjezbaId}`;
+      if (!ocjeneMap[key]) ocjeneMap[key] = [];
+      ocjeneMap[key].push(o);
+    });
+    Object.values(ocjeneMap).forEach(arr => arr.sort((a, b) => (b.kreirano || '').localeCompare(a.kreirano || '')));
+
     container.innerHTML = `
       ${fizioIme ? `<div class="fizioterapeut-info-box">Vaš fizioterapeut: <strong>${escHtml(fizioIme)}</strong></div>` : ''}
       ${planovi.map(plan => `
@@ -723,6 +975,10 @@ async function loadMojPlan() {
             const serije = item.serije || '—';
             const ponavljanja = item.ponavljanja || '—';
             const trajanje = item.trajanje || 0;
+            const safeKey = `${plan.id}_${vid}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+            const povijest = ocjeneMap[`${plan.id}_${vid}`] || [];
+            const zadnjaVas = povijest.length ? povijest[0].vas : 0;
+            const naslovEsc = escHtml(v.naziv).replace(/'/g, "\\'");
             return `
               <div class="vjezba-pacijent-card">
                 <div class="vjezba-pacijent-header">
@@ -736,11 +992,59 @@ async function loadMojPlan() {
                   ${trajanje > 0 ? `<span class="meta-chip">${trajanje}s</span>` : ''}
                   ${v.video ? `<button class="btn btn-primary btn-sm" onclick="playVideo('${escHtml(v.video)}', '${escHtml(v.naziv)}')">Pogledaj video</button>` : ''}
                 </div>
+                <div class="vas-section">
+                  <div class="vas-label-row">
+                    <label class="vas-label">Razina boli nakon vježbe (VAS ljestvica)</label>
+                    <span class="vas-value" id="vasVal_${safeKey}">${zadnjaVas}</span>
+                  </div>
+                  <input type="range" min="0" max="10" step="1" value="${zadnjaVas}" class="vas-slider" id="vasSlider_${safeKey}"
+                    oninput="document.getElementById('vasVal_${safeKey}').textContent = this.value" />
+                  <div class="vas-scale-legend"><span>0 · Bez boli</span><span>10 · Najjača moguća bol</span></div>
+                  <textarea class="form-input vas-komentar" id="vasKomentar_${safeKey}" rows="2" placeholder="Komentar (opcionalno) — kako se vježba osjećala, poteškoće..."></textarea>
+                  <button class="btn btn-primary btn-sm vas-save-btn" onclick="spremiOcjenuBoli('${plan.id}','${vid}','${naslovEsc}','${safeKey}')">Spremi ocjenu</button>
+                  ${povijest.length ? `
+                    <div class="vas-history">
+                      <div class="vas-history-title">Prethodni unosi</div>
+                      ${povijest.slice(0, 3).map(o => `
+                        <div class="vas-entry">
+                          <div class="vas-entry-top">
+                            <span class="vas-entry-vas vas-badge-${o.vas >= 7 ? 'high' : o.vas >= 4 ? 'mid' : 'low'}">VAS ${o.vas}/10</span>
+                            <span class="vas-entry-date">${formatDatumHr(o.datum)}</span>
+                          </div>
+                          ${o.komentar ? `<div class="vas-entry-komentar">${escHtml(o.komentar)}</div>` : ''}
+                        </div>`).join('')}
+                    </div>` : ''}
+                </div>
               </div>`;
           }).join('')}
         </div>`).join('')}`;
   } catch(e) {
     container.innerHTML = `<p style="color:var(--danger);">Greška: ${e.message}</p>`;
+  }
+}
+
+// ===== OCJENA BOLI (VAS) =====
+window.spremiOcjenuBoli = async function(planId, vjezbaId, vjezbaNaziv, safeKey) {
+  const slider = document.getElementById('vasSlider_' + safeKey);
+  const komentarEl = document.getElementById('vasKomentar_' + safeKey);
+  if (!slider) return;
+  const vas = parseInt(slider.value, 10);
+  const komentar = komentarEl ? komentarEl.value.trim() : '';
+  try {
+    await addDoc(collection(db, 'ocjene'), {
+      pacijentId: currentUser.uid,
+      planId,
+      vjezbaId,
+      vjezbaNaziv,
+      vas,
+      komentar,
+      datum: new Date().toISOString().slice(0, 10),
+      kreirano: new Date().toISOString()
+    });
+    showToast('Ocjena boli spremljena!', 'success');
+    await loadMojPlan();
+  } catch(e) {
+    showToast('Greška: ' + e.message, 'error');
   }
 }
 
@@ -877,6 +1181,13 @@ document.querySelectorAll('.modal-overlay').forEach(o => {
 function escHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatDatumHr(iso) {
+  if (!iso) return '';
+  const parts = String(iso).slice(0, 10).split('-');
+  if (parts.length !== 3) return iso;
+  const [y, m, d] = parts;
+  return `${d}.${m}.${y}.`;
 }
 let toastTimer;
 function showToast(msg, type = '') {

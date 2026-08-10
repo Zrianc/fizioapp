@@ -91,7 +91,10 @@
       <section class="view" id="view-vjezbe">
         <div class="view-header">
           <h2>Biblioteka vježbi</h2>
-          <button class="btn btn-primary" id="addVjezbaBtn">+ Nova vježba</button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary" id="manageKategorijeBtn">Kategorije</button>
+            <button class="btn btn-primary" id="addVjezbaBtn">+ Nova vježba</button>
+          </div>
         </div>
         <div class="search-bar">
           <input type="text" id="vjezbaSearch" class="form-input" placeholder="Pretraži vježbe..." />
@@ -199,17 +202,7 @@
       </div>
       <div class="form-group">
         <label>Kategorija</label>
-        <select id="vjezbaKategorija" class="form-input">
-          <option value="ledja">Leđa</option>
-          <option value="ramena">Ramena</option>
-          <option value="noge">Noge</option>
-          <option value="kuk">Kuk</option>
-          <option value="koljeno">Koljeno</option>
-          <option value="stopalo">Stopalo i gležanj</option>
-          <option value="vrat">Vrat</option>
-          <option value="core">Core / Trbuh</option>
-          <option value="opce">Opće</option>
-        </select>
+        <select id="vjezbaKategorija" class="form-input"></select>
       </div>
       <div class="modal-actions">
         <button class="btn btn-primary" id="saveVjezbaBtn">Spremi</button>
@@ -297,7 +290,37 @@
     </div>
   </div>
 
+  <!-- MODAL: Detalji fizioterapeuta -->
+  <div class="modal-overlay" id="modalFizioterapeutDetalji">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h3 id="fizioterapeutDetaljiNaslov"></h3>
+        <button class="modal-close" onclick="closeModal('modalFizioterapeutDetalji')">&#10005;</button>
+      </div>
+      <div id="fizioterapeutDetaljiContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Kategorije vježbi -->
+  <div class="modal-overlay" id="modalKategorije">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Kategorije vježbi</h3>
+        <button class="modal-close" onclick="closeModal('modalKategorije')">&#10005;</button>
+      </div>
+      <div class="form-group" style="display:flex;gap:8px;align-items:flex-end;">
+        <div style="flex:1;">
+          <label>Nova kategorija</label>
+          <input type="text" id="novaKategorijaNaziv" class="form-input" placeholder="npr. Lakat" />
+        </div>
+        <button class="btn btn-primary" id="dodajKategorijuBtn">Dodaj</button>
+      </div>
+      <div id="kategorijeListWrap"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
