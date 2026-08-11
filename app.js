@@ -538,13 +538,23 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
 });
 
 window.deletePacijent = async function(id) {
-  if (!confirm('Obrisati pacijenta? Ova radnja se ne može poništiti.')) return;
+  if (!confirm('Obrisati pacijenta? Ova radnja će trajno obrisati i sve njegove planove vježbanja te ocjene boli. Ne može se poništiti.')) return;
   try {
+    // Prvo obriši sve povezane planove i ocjene boli (inače ostaju nedostupni "siročad" zapisi u bazi)
+    const [planoviSnap, ocjeneSnap] = await Promise.all([
+      getDocs(query(collection(db, 'planovi'), where('pacijentId', '==', id))),
+      getDocs(query(collection(db, 'ocjene'), where('pacijentId', '==', id)))
+    ]);
+    await Promise.all([
+      ...planoviSnap.docs.map(d => deleteDoc(doc(db, 'planovi', d.id))),
+      ...ocjeneSnap.docs.map(d => deleteDoc(doc(db, 'ocjene', d.id)))
+    ]);
+
     await deleteDoc(doc(db, 'pacijenti', id));
     closeModal('modalPacijentDetalji');
     if (currentUserRole === 'superadmin') await loadSviPacijenti();
     else await loadPacijenti();
-    showToast('Pacijent obrisan');
+    showToast('Pacijent i svi povezani podaci obrisani');
   } catch(e) {
     showToast('Greška: ' + e.message, 'error');
   }
