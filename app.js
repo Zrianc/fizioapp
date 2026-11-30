@@ -25,7 +25,7 @@ const db = getFirestore(app);
 const EMAILJS_PUBLIC_KEY = "Mwxma-MC76_ayUeB_";
 const EMAILJS_SERVICE_ID = "service_g7brdom";
 const EMAILJS_TEMPLATE_ID = "template_bed5j14";
-const APP_LINK = "https://fizioterapeut-app.web.app"; // <-- promijeni na stvarni link aplikacije
+const APP_LINK = "https://zrianc.github.io/fizioapp/";
 
 if (window.emailjs) {
   emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
