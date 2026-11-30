@@ -40,7 +40,7 @@ async function obrisiRacunZaPrijavu(uid, uloga) {
 const EMAILJS_PUBLIC_KEY = "Mwxma-MC76_ayUeB_";
 const EMAILJS_SERVICE_ID = "service_g7brdom";
 const EMAILJS_TEMPLATE_ID = "template_bed5j14";
-const APP_LINK = "https://zrianc.github.io/fizioapp/";
+const APP_LINK = "https://app.nemo.hr/";
 
 if (window.emailjs) {
   emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
