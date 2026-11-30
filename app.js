@@ -22,9 +22,9 @@ const db = getFirestore(app);
 // 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{napomena}}, {{app_link}} -> dobiješ TEMPLATE_ID
 // 4. U Account > General nađi svoj "Public Key"
 // 5. Upiši sva tri ispod i promijeni APP_LINK na stvarni link tvoje aplikacije
-const EMAILJS_PUBLIC_KEY = "YOUR_EMAILJS_PUBLIC_KEY";
-const EMAILJS_SERVICE_ID = "YOUR_EMAILJS_SERVICE_ID";
-const EMAILJS_TEMPLATE_ID = "YOUR_EMAILJS_TEMPLATE_ID";
+const EMAILJS_PUBLIC_KEY = "Mwxma-MC76_ayUeB_";
+const EMAILJS_SERVICE_ID = "service_g7brdom";
+const EMAILJS_TEMPLATE_ID = "template_bed5j14";
 const APP_LINK = "https://fizioterapeut-app.web.app"; // <-- promijeni na stvarni link aplikacije
 
 if (window.emailjs) {
