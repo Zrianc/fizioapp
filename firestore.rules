@@ -29,7 +29,13 @@ service cloud.firestore {
       // Pacijent vidi samo sebe; osoblje vidi sve pacijente
       allow read: if isStaff() || (isSignedIn() && request.auth.uid == userId);
       allow create: if isFizioterapeut() || isSuperAdmin();
-      allow update: if isStaff();
+      // Pacijent smije samo jednom upisati svoju privolu (ne može je mijenjati ni brisati)
+      allow update: if isStaff() || (
+        isSignedIn() && request.auth.uid == userId
+        && resource.data.get('privolaPrihvacena', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['privolaPrihvacena', 'privolaDatum', 'privolaVerzija'])
+        && request.resource.data.privolaPrihvacena == true
+      );
       allow delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
     }
     match /vjezbe/{vjezbaId} {

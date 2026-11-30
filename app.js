@@ -41,6 +41,8 @@ const EMAILJS_PUBLIC_KEY = "Mwxma-MC76_ayUeB_";
 const EMAILJS_SERVICE_ID = "service_g7brdom";
 const EMAILJS_TEMPLATE_ID = "template_bed5j14";
 const APP_LINK = "https://app.nemo.hr/";
+// Verzija teksta privole; poveća se ako se tekst privole bitno promijeni
+const PRIVOLA_VERZIJA = '2026-12-01';
 
 if (window.emailjs) {
   emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
@@ -176,7 +178,11 @@ async function loadUserData(uid) {
     if (pacijent.exists()) {
       currentUserRole = 'pacijent';
       currentUserData = { ...pacijent.data(), id: uid };
-      showApp('pacijent');
+      if (currentUserData.privolaPrihvacena) {
+        showApp('pacijent');
+      } else {
+        showPrivolaScreen();
+      }
       return;
     }
     await signOut(auth);
@@ -244,8 +250,50 @@ document.getElementById('novaLozinkaPotvrda').addEventListener('keydown', e => {
 });
 document.getElementById('odustaniPromjenaLozinkeBtn').addEventListener('click', () => signOut(auth));
 
+// ===== PRIVOLA PRI PRVOJ PRIJAVI PACIJENTA =====
+function showPrivolaScreen() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('passwordChangeScreen').style.display = 'none';
+  document.getElementById('privolaScreen').style.display = 'flex';
+  document.querySelectorAll('.privola-cb').forEach(cb => cb.checked = false);
+  document.getElementById('prihvatiPrivoluBtn').disabled = true;
+  document.getElementById('privolaError').textContent = '';
+}
+
+document.querySelectorAll('.privola-cb').forEach(cb => cb.addEventListener('change', () => {
+  const sve = [...document.querySelectorAll('.privola-cb')].every(x => x.checked);
+  document.getElementById('prihvatiPrivoluBtn').disabled = !sve;
+}));
+
+document.getElementById('prihvatiPrivoluBtn').addEventListener('click', async () => {
+  const err = document.getElementById('privolaError');
+  err.textContent = '';
+  try {
+    const datum = new Date().toISOString();
+    await updateDoc(doc(db, 'pacijenti', currentUser.uid), {
+      privolaPrihvacena: true,
+      privolaDatum: datum,
+      privolaVerzija: PRIVOLA_VERZIJA
+    });
+    currentUserData.privolaPrihvacena = true;
+    document.getElementById('privolaScreen').style.display = 'none';
+    showApp('pacijent');
+  } catch (e) {
+    err.textContent = e.code === 'permission-denied'
+      ? 'Spremanje nije uspjelo (dozvole). Obratite se svom fizioterapeutu.'
+      : 'Greška: ' + e.message;
+  }
+});
+
+document.getElementById('odbijPrivoluBtn').addEventListener('click', async () => {
+  await signOut(auth);
+  showToast('Bez privole aplikacija se ne može koristiti. Za pitanja se obratite svom fizioterapeutu.', 'error');
+});
+
 // ===== SCREENS =====
 function showLoginScreen() {
+  document.getElementById('privolaScreen').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
   document.getElementById('appScreen').style.display = 'none';
   document.getElementById('passwordChangeScreen').style.display = 'none';
@@ -254,6 +302,7 @@ function showLoginScreen() {
 function showApp(role) {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('passwordChangeScreen').style.display = 'none';
+  document.getElementById('privolaScreen').style.display = 'none';
   document.getElementById('appScreen').style.display = 'flex';
   document.getElementById('headerUserName').textContent = currentUserData?.ime || currentUser.email;
 
@@ -727,6 +776,9 @@ window.openPacijentDetalji = async function(pacijentId) {
     document.getElementById('pacijentDetaljiContent').innerHTML = `
       <div class="pacijent-detalji-info">
         <div class="detalji-row"><span class="detalji-label">Email:</span><span>${escHtml(p.email)}</span></div>
+        <div class="detalji-row"><span class="detalji-label">Privola:</span><span>${p.privolaPrihvacena
+          ? 'prihvaćena ' + new Date(p.privolaDatum).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : '<span style="color:var(--danger);">još nije prihvaćena</span>'}</span></div>
         <div class="detalji-row"><span class="detalji-label">Fizioterapeut:</span><span style="color:var(--teal);font-weight:600;">${fizio ? escHtml(fizio.ime) : 'Nije dodijeljen'}</span></div>
         ${p.napomena ? `<div class="detalji-row"><span class="detalji-label">Napomena:</span><span>${escHtml(p.napomena)}</span></div>` : ''}
       </div>

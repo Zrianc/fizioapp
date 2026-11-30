@@ -58,6 +58,25 @@
     </div>
   </div>
 
+  <!-- PRIVOLA (prva prijava pacijenta) -->
+  <div id="privolaScreen" class="login-screen" style="display:none;">
+    <div class="login-card privola-card">
+      <div class="login-logo">
+        <div class="login-logo-mark">
+          <img src="logo.png" alt="NeMo Logo" style="width:100%;height:100%;object-fit:contain;border-radius:12px;" />
+        </div>
+        <p>Dobro došli! Prije prvog korištenja</p>
+      </div>
+      <p class="privola-uvod">U aplikaciji vodimo vaš plan vježbi, dijagnozu ili napomenu fizioterapeuta te ocjene boli koje upišete. Podatke vide samo vi i fizioterapeuti ordinacije.</p>
+      <label class="privola-stavka"><input type="checkbox" class="privola-cb" /> <span>Pristajem da se moji osobni podaci i podaci o zdravlju vode u aplikaciji NeMo u svrhu moje fizioterapije.</span></label>
+      <label class="privola-stavka"><input type="checkbox" class="privola-cb" /> <span>Pročitao/la sam <a href="privatnost.html" target="_blank">Obavijest o privatnosti</a> i upoznat/a sam sa svojim pravima.</span></label>
+      <p class="privola-napomena">Privolu možete povući u bilo kojem trenutku u ordinaciji ili emailom na nemo.manualnaterapija@gmail.com.</p>
+      <button class="btn btn-primary btn-full" id="prihvatiPrivoluBtn" disabled>Prihvaćam i nastavljam</button>
+      <button class="btn btn-ghost btn-full" id="odbijPrivoluBtn" style="margin-top:8px;">Ne prihvaćam (odjava)</button>
+      <p class="login-error" id="privolaError"></p>
+    </div>
+  </div>
+
   <!-- APP -->
   <div id="appScreen" class="app-screen" style="display:none;">
     <header class="app-header">
