@@ -19,7 +19,7 @@ const db = getFirestore(app);
 // ===== EMAILJS (slanje emaila novim pacijentima) =====
 // 1. Napravi besplatan račun na https://www.emailjs.com
 // 2. Dodaj "Email Service" (npr. Gmail) -> dobiješ SERVICE_ID
-// 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{app_link}} -> dobiješ TEMPLATE_ID
+// 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{napomena}}, {{app_link}} -> dobiješ TEMPLATE_ID
 // 4. U Account > General nađi svoj "Public Key"
 // 5. Upiši sva tri ispod i promijeni APP_LINK na stvarni link tvoje aplikacije
 const EMAILJS_PUBLIC_KEY = "YOUR_EMAILJS_PUBLIC_KEY";
@@ -32,7 +32,7 @@ if (window.emailjs) {
 }
 
 // Vraća true ako je email poslan, false ako nije.
-async function posaljiPristupnePodatke(ime, email, lozinka) {
+async function posaljiPristupnePodatke(ime, email, lozinka, napomena = '') {
   if (!window.emailjs || EMAILJS_PUBLIC_KEY.startsWith('YOUR_')) {
     console.warn('EmailJS nije konfiguriran - email nije poslan.');
     return false;
@@ -43,6 +43,7 @@ async function posaljiPristupnePodatke(ime, email, lozinka) {
       to_name: ime,
       username: email,
       password: lozinka,
+      napomena,
       app_link: APP_LINK
     });
     return true;
@@ -385,7 +386,8 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
       kreiran: new Date().toISOString()
     });
 
-    const poslano = await posaljiPristupnePodatke(ime, email, lozinka);
+    const poslano = await posaljiPristupnePodatke(ime, email, lozinka,
+      'Ovo je privremena lozinka. Pri prvoj prijavi aplikacija će vas zamoliti da postavite vlastitu lozinku.');
 
     closeModal('modalFizioterapeut');
     await loadFizioterapeuti();
@@ -643,7 +645,8 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
       kreiran: new Date().toISOString()
     });
 
-    const poslano = await posaljiPristupnePodatke(ime, email, lozinka);
+    const poslano = await posaljiPristupnePodatke(ime, email, lozinka,
+      'U aplikaciji ćete pronaći svoj plan vježbi s video uputama. Lozinku čuvajte na sigurnom.');
 
     closeModal('modalPacijent');
     await loadPacijenti();
