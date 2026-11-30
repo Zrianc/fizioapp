@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NeMo · Manualna terapija</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <meta name="theme-color" content="#2b9a92" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap">
 </head>
@@ -28,6 +31,29 @@
       </div>
       <button class="btn btn-primary btn-full" id="loginBtn">Prijava</button>
       <p class="login-error" id="loginError"></p>
+    </div>
+  </div>
+
+  <!-- PROMJENA LOZINKE (prva prijava fizioterapeuta) -->
+  <div id="passwordChangeScreen" class="login-screen" style="display:none;">
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="login-logo-mark">
+          <img src="logo.png" alt="NeMo Logo" style="width:100%;height:100%;object-fit:contain;border-radius:12px;" />
+        </div>
+        <p>Prva prijava: postavite svoju lozinku</p>
+      </div>
+      <div class="form-group">
+        <label>Nova lozinka</label>
+        <input type="password" id="novaLozinka" class="form-input" placeholder="Minimalno 8 znakova" autocomplete="new-password" />
+      </div>
+      <div class="form-group">
+        <label>Ponovite novu lozinku</label>
+        <input type="password" id="novaLozinkaPotvrda" class="form-input" placeholder="••••••••" autocomplete="new-password" />
+      </div>
+      <button class="btn btn-primary btn-full" id="spremiNovuLozinkuBtn">Spremi lozinku</button>
+      <button class="btn btn-ghost btn-full" id="odustaniPromjenaLozinkeBtn" style="margin-top:8px;">Odjava</button>
+      <p class="login-error" id="novaLozinkaError"></p>
     </div>
   </div>
 
@@ -136,10 +162,7 @@
         <label>Email</label>
         <input type="email" id="fizioterapeutEmail" class="form-input" placeholder="fizioterapeut@email.com" />
       </div>
-      <div class="form-group">
-        <label>Lozinka</label>
-        <input type="password" id="fizioterapeutLozinka" class="form-input" placeholder="Minimalno 6 znakova" />
-      </div>
+      <p class="form-hint" id="fizioterapeutLozinkaInfo">Lozinka za prvu prijavu generira se automatski. Fizioterapeut je mora promijeniti pri prvoj prijavi.</p>
       <div class="form-group">
         <label>Specijalizacija</label>
         <input type="text" id="fizioterapeutSpecijalizacija" class="form-input" placeholder="npr. Sportska fizioterapija" />
@@ -147,6 +170,25 @@
       <div class="modal-actions">
         <button class="btn btn-primary" id="saveFizioterapeutBtn">Spremi</button>
         <button class="btn btn-ghost" onclick="closeModal('modalFizioterapeut')">Odustani</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Pristupni podaci -->
+  <div class="modal-overlay" id="modalPristupniPodaci">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Pristupni podaci</h3>
+        <button class="modal-close" onclick="closeModal('modalPristupniPodaci')">&#10005;</button>
+      </div>
+      <p id="pristupniPodaciPoruka" class="form-hint"></p>
+      <div class="pristupni-podaci">
+        <div class="detalji-row"><span class="detalji-label">Email:</span><span id="pristupniEmail"></span></div>
+        <div class="detalji-row"><span class="detalji-label">Lozinka:</span><code id="pristupnaLozinka"></code></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="kopirajPristupneBtn">Kopiraj podatke</button>
+        <button class="btn btn-ghost" onclick="closeModal('modalPristupniPodaci')">Zatvori</button>
       </div>
     </div>
   </div>
@@ -166,10 +208,7 @@
         <label>Email</label>
         <input type="email" id="pacijentEmail" class="form-input" placeholder="pacijent@email.com" />
       </div>
-      <div class="form-group">
-        <label>Lozinka</label>
-        <input type="password" id="pacijentLozinka" class="form-input" placeholder="Minimalno 6 znakova" />
-      </div>
+      <p class="form-hint" id="pacijentLozinkaInfo">Lozinka se generira automatski i šalje pacijentu na email.</p>
       <div class="form-group">
         <label>Dijagnoza / Napomena</label>
         <textarea id="pacijentNapomena" class="form-input" rows="3" placeholder="npr. Bol u donjem dijelu leđa..."></textarea>

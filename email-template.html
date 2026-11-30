@@ -1,0 +1,79 @@
+<!-- EmailJS predložak: Pristupni podaci (zalijepiti u Email Templates → Content → Edit Content → Code Editor) -->
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pristupni podaci</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#3a3a3a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f5f5f5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e0e0e0;">
+
+          <!-- Zaglavlje -->
+          <tr>
+            <td style="background-color:#00a89d;padding:28px 32px;">
+              <div style="font-size:26px;font-weight:800;color:#ffffff;letter-spacing:-0.5px;">NeMo</div>
+              <div style="font-size:12px;color:#e6f7f6;text-transform:uppercase;letter-spacing:1.5px;margin-top:4px;">Manualna terapija</div>
+            </td>
+          </tr>
+
+          <!-- Sadržaj -->
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px;font-size:18px;font-weight:700;color:#3a3a3a;">Pozdrav {{to_name}},</p>
+              <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#3a3a3a;">
+                otvoren vam je korisnički račun u aplikaciji <strong>NeMo · Manualna terapija</strong>.
+                U nastavku su vaši podaci za prijavu.
+              </p>
+
+              <!-- Pristupni podaci -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0fafa;border:1px solid #e6f7f6;border-radius:8px;">
+                <tr>
+                  <td style="padding:20px 24px;">
+                    <div style="font-size:12px;color:#6b6b6b;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Email</div>
+                    <div style="font-size:16px;font-weight:600;color:#3a3a3a;margin-bottom:16px;">{{username}}</div>
+                    <div style="font-size:12px;color:#6b6b6b;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Lozinka</div>
+                    <div style="font-size:18px;font-weight:700;color:#008a80;font-family:'Courier New',Courier,monospace;letter-spacing:1px;">{{password}}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:20px 0 28px;font-size:14px;line-height:1.6;color:#6b6b6b;">{{napomena}}</p>
+
+              <!-- Gumb -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td align="center" style="border-radius:8px;background-color:#00a89d;">
+                    <a href="{{app_link}}" target="_blank" style="display:inline-block;padding:14px 36px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Prijavi se</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#9a9a9a;text-align:center;">
+                Ako gumb ne radi, otvorite poveznicu:<br>
+                <a href="{{app_link}}" style="color:#008a80;">{{app_link}}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Podnožje -->
+          <tr>
+            <td style="padding:20px 32px;border-top:1px solid #e0e0e0;background-color:#fafafa;">
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#9a9a9a;">
+                Lozinku nemojte nikome prosljeđivati. Ako niste očekivali ovaj email, slobodno ga zanemarite.<br>
+                © NeMo · Manualna terapija
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

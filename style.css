@@ -970,3 +970,8 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   border-radius: 4px;
   flex-shrink: 0;
 }
+
+/* ===== Generirane lozinke ===== */
+.form-hint { font-size: .82rem; color: var(--grey-mid); margin: 4px 0 16px; line-height: 1.4; }
+.pristupni-podaci { background: rgba(0,0,0,.04); border-radius: 10px; padding: 12px 14px; }
+.pristupni-podaci code { font-family: ui-monospace, Menlo, monospace; font-size: .95rem; font-weight: 600; letter-spacing: .03em; user-select: all; }

@@ -1,6 +1,6 @@
 // ===== FIZIOAPP - app.js (Multi-role) =====
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -19,7 +19,7 @@ const db = getFirestore(app);
 // ===== EMAILJS (slanje emaila novim pacijentima) =====
 // 1. Napravi besplatan račun na https://www.emailjs.com
 // 2. Dodaj "Email Service" (npr. Gmail) -> dobiješ SERVICE_ID
-// 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{app_link}} -> dobiješ TEMPLATE_ID
+// 3. Napravi "Email Template" s varijablama {{to_name}}, {{to_email}}, {{username}}, {{password}}, {{napomena}}, {{app_link}} -> dobiješ TEMPLATE_ID
 // 4. U Account > General nađi svoj "Public Key"
 // 5. Upiši sva tri ispod i promijeni APP_LINK na stvarni link tvoje aplikacije
 const EMAILJS_PUBLIC_KEY = "YOUR_EMAILJS_PUBLIC_KEY";
@@ -31,10 +31,11 @@ if (window.emailjs) {
   emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
 }
 
-async function posaljiDobrodoslicuPacijentu(ime, email, lozinka) {
+// Vraća true ako je email poslan, false ako nije.
+async function posaljiPristupnePodatke(ime, email, lozinka, napomena = '') {
   if (!window.emailjs || EMAILJS_PUBLIC_KEY.startsWith('YOUR_')) {
     console.warn('EmailJS nije konfiguriran - email nije poslan.');
-    return;
+    return false;
   }
   try {
     await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
@@ -42,12 +43,69 @@ async function posaljiDobrodoslicuPacijentu(ime, email, lozinka) {
       to_name: ime,
       username: email,
       password: lozinka,
+      napomena,
       app_link: APP_LINK
     });
+    return true;
   } catch (e) {
     console.error('Slanje emaila nije uspjelo:', e);
-    showToast('Pacijent dodan, ali email s podacima nije poslan', 'error');
+    return false;
   }
+}
+
+// ===== EMAIL PROVJERA I GENERIRANJE LOZINKE =====
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+const CESTE_GRESKE_DOMENE = {
+  'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
+  'gmail.co': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.hr': 'gmail.com', 'gmaill.com': 'gmail.com',
+  'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmail.co': 'hotmail.com',
+  'yaho.com': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'outlok.com': 'outlook.com', 'icloud.co': 'icloud.com'
+};
+
+// Vraća poruku o grešci ili null ako je email u redu.
+function provjeriEmail(email) {
+  if (!email) return 'Unesite email';
+  if (!EMAIL_REGEX.test(email)) return 'Email adresa nije ispravna';
+  const domena = email.split('@')[1].toLowerCase();
+  if (CESTE_GRESKE_DOMENE[domena]) return `Jeste li mislili ${email.split('@')[0]}@${CESTE_GRESKE_DOMENE[domena]}?`;
+  return null;
+}
+
+// Nasumična lozinka bez znakova koji se lako zamijene (0/O, 1/l/I).
+function generirajLozinku(duljina = 10) {
+  const slova = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+  const brojevi = '23456789';
+  const sve = slova + brojevi;
+  const rnd = new Uint32Array(duljina);
+  crypto.getRandomValues(rnd);
+  let lozinka = Array.from(rnd, n => sve[n % sve.length]);
+  // osiguraj barem jedan broj
+  if (!lozinka.some(c => brojevi.includes(c))) lozinka[rnd[0] % duljina] = brojevi[rnd[1] % brojevi.length];
+  return lozinka.join('');
+}
+
+function prikaziPristupnePodatke(email, lozinka, poruka) {
+  document.getElementById('pristupniPodaciPoruka').textContent = poruka;
+  document.getElementById('pristupniEmail').textContent = email;
+  document.getElementById('pristupnaLozinka').textContent = lozinka;
+  openModal('modalPristupniPodaci');
+}
+
+document.getElementById('kopirajPristupneBtn')?.addEventListener('click', async () => {
+  const email = document.getElementById('pristupniEmail').textContent;
+  const lozinka = document.getElementById('pristupnaLozinka').textContent;
+  try {
+    await navigator.clipboard.writeText(`Email: ${email}\nLozinka: ${lozinka}\nPrijava: ${APP_LINK}`);
+    showToast('Kopirano!', 'success');
+  } catch (e) {
+    showToast('Kopiranje nije uspjelo, označite tekst ručno', 'error');
+  }
+});
+
+function porukaGreskeRegistracije(e) {
+  if (e.code === 'auth/email-already-in-use') return 'Email je već u upotrebi';
+  if (e.code === 'auth/invalid-email') return 'Email adresa nije ispravna';
+  return 'Greška: ' + e.message;
 }
 
 // ===== STATE =====
@@ -91,7 +149,11 @@ async function loadUserData(uid) {
     if (fizio.exists()) {
       currentUserRole = 'fizioterapeut';
       currentUserData = { ...fizio.data(), id: uid };
-      showApp('fizioterapeut');
+      if (currentUserData.morapromijenitiLozinku) {
+        showPasswordChangeScreen();
+      } else {
+        showApp('fizioterapeut');
+      }
       return;
     }
     // Pacijent?
@@ -127,14 +189,56 @@ document.getElementById('loginPassword').addEventListener('keydown', e => {
 });
 document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
 
+// ===== PROMJENA LOZINKE PRI PRVOJ PRIJAVI =====
+function showPasswordChangeScreen() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('passwordChangeScreen').style.display = 'flex';
+  document.getElementById('novaLozinka').value = '';
+  document.getElementById('novaLozinkaPotvrda').value = '';
+  document.getElementById('novaLozinkaError').textContent = '';
+}
+
+document.getElementById('spremiNovuLozinkuBtn').addEventListener('click', async () => {
+  const nova = document.getElementById('novaLozinka').value;
+  const potvrda = document.getElementById('novaLozinkaPotvrda').value;
+  const err = document.getElementById('novaLozinkaError');
+  err.textContent = '';
+  if (nova.length < 8) { err.textContent = 'Lozinka mora imati najmanje 8 znakova'; return; }
+  if (nova !== potvrda) { err.textContent = 'Lozinke se ne podudaraju'; return; }
+  try {
+    await updatePassword(auth.currentUser, nova);
+    await updateDoc(doc(db, 'fizioterapeuti', currentUser.uid), { morapromijenitiLozinku: false });
+    currentUserData.morapromijenitiLozinku = false;
+    document.getElementById('passwordChangeScreen').style.display = 'none';
+    showApp('fizioterapeut');
+    showToast('Lozinka promijenjena!', 'success');
+  } catch (e) {
+    if (e.code === 'auth/requires-recent-login') {
+      err.textContent = 'Sesija je istekla. Prijavite se ponovno s privremenom lozinkom.';
+      setTimeout(() => signOut(auth), 2500);
+    } else if (e.code === 'auth/weak-password') {
+      err.textContent = 'Lozinka je preslaba';
+    } else {
+      err.textContent = 'Greška: ' + e.message;
+    }
+  }
+});
+document.getElementById('novaLozinkaPotvrda').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('spremiNovuLozinkuBtn').click();
+});
+document.getElementById('odustaniPromjenaLozinkeBtn').addEventListener('click', () => signOut(auth));
+
 // ===== SCREENS =====
 function showLoginScreen() {
   document.getElementById('loginScreen').style.display = 'flex';
   document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('passwordChangeScreen').style.display = 'none';
 }
 
 function showApp(role) {
   document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('passwordChangeScreen').style.display = 'none';
   document.getElementById('appScreen').style.display = 'flex';
   document.getElementById('headerUserName').textContent = currentUserData?.ime || currentUser.email;
 
@@ -225,8 +329,7 @@ document.getElementById('addFizioterapeutBtn')?.addEventListener('click', () => 
   document.getElementById('fizioterapeutIme').value = '';
   document.getElementById('fizioterapeutEmail').value = '';
   document.getElementById('fizioterapeutEmail').disabled = false;
-  document.getElementById('fizioterapeutLozinka').value = '';
-  document.getElementById('fizioterapeutLozinka').closest('.form-group').style.display = '';
+  document.getElementById('fizioterapeutLozinkaInfo').style.display = '';
   document.getElementById('fizioterapeutSpecijalizacija').value = '';
   openModal('modalFizioterapeut');
 });
@@ -239,8 +342,7 @@ window.editFizioterapeut = function(id) {
   document.getElementById('fizioterapeutIme').value = f.ime || '';
   document.getElementById('fizioterapeutEmail').value = f.email || '';
   document.getElementById('fizioterapeutEmail').disabled = true; // email se ne mijenja ovdje (vezan za Auth račun)
-  document.getElementById('fizioterapeutLozinka').value = '';
-  document.getElementById('fizioterapeutLozinka').closest('.form-group').style.display = 'none'; // lozinka se ne mijenja ovdje
+  document.getElementById('fizioterapeutLozinkaInfo').style.display = 'none'; // lozinka se ne mijenja ovdje
   document.getElementById('fizioterapeutSpecijalizacija').value = f.specijalizacija || '';
   openModal('modalFizioterapeut');
 }
@@ -248,7 +350,6 @@ window.editFizioterapeut = function(id) {
 document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async () => {
   const ime = document.getElementById('fizioterapeutIme').value.trim();
   const email = document.getElementById('fizioterapeutEmail').value.trim();
-  const lozinka = document.getElementById('fizioterapeutLozinka').value;
   const specijalizacija = document.getElementById('fizioterapeutSpecijalizacija').value.trim();
 
   if (editingFizioterapeutId) {
@@ -266,8 +367,10 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
   }
 
   // ===== NOVI FIZIOTERAPEUT =====
-  if (!ime || !email || !lozinka) { showToast('Popunite sva polja', 'error'); return; }
-  if (lozinka.length < 6) { showToast('Lozinka mora imati min. 6 znakova', 'error'); return; }
+  if (!ime) { showToast('Unesite ime', 'error'); return; }
+  const emailGreska = provjeriEmail(email);
+  if (emailGreska) { showToast(emailGreska, 'error'); return; }
+  const lozinka = generirajLozinku();
 
   try {
     const secondaryApp = initializeApp(firebaseConfig, 'secondary-fizio-' + Date.now());
@@ -278,15 +381,21 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
 
     await setDoc(doc(db, 'fizioterapeuti', uid), {
       ime, email, specijalizacija,
+      morapromijenitiLozinku: true,
       dodanOd: currentUser.uid,
       kreiran: new Date().toISOString()
     });
 
+    const poslano = await posaljiPristupnePodatke(ime, email, lozinka,
+      'Ovo je privremena lozinka. Pri prvoj prijavi aplikacija će vas zamoliti da postavite vlastitu lozinku.');
+
     closeModal('modalFizioterapeut');
     await loadFizioterapeuti();
-    showToast('Fizioterapeut dodan!', 'success');
+    prikaziPristupnePodatke(email, lozinka, poslano
+      ? 'Fizioterapeut je dodan i podaci su mu poslani na email. Pri prvoj prijavi morat će postaviti novu lozinku.'
+      : 'Fizioterapeut je dodan, ali email nije poslan. Pošaljite mu ove podatke. Pri prvoj prijavi morat će postaviti novu lozinku.');
   } catch(e) {
-    showToast(e.code === 'auth/email-already-in-use' ? 'Email je već u upotrebi' : 'Greška: ' + e.message, 'error');
+    showToast(porukaGreskeRegistracije(e), 'error');
   }
 });
 
@@ -461,8 +570,7 @@ document.getElementById('addPacijentBtn')?.addEventListener('click', () => {
   document.getElementById('pacijentIme').value = '';
   document.getElementById('pacijentEmail').value = '';
   document.getElementById('pacijentEmail').disabled = false;
-  document.getElementById('pacijentLozinka').value = '';
-  document.getElementById('pacijentLozinka').closest('.form-group').style.display = '';
+  document.getElementById('pacijentLozinkaInfo').style.display = '';
   document.getElementById('pacijentNapomena').value = '';
   document.getElementById('pacijentFizioterapeutGroup').style.display = 'none';
   openModal('modalPacijent');
@@ -476,8 +584,7 @@ window.editPacijent = async function(id) {
   document.getElementById('pacijentIme').value = p.ime || '';
   document.getElementById('pacijentEmail').value = p.email || '';
   document.getElementById('pacijentEmail').disabled = true; // email se ne mijenja ovdje (vezan za Auth račun)
-  document.getElementById('pacijentLozinka').value = '';
-  document.getElementById('pacijentLozinka').closest('.form-group').style.display = 'none'; // lozinka se ne mijenja ovdje
+  document.getElementById('pacijentLozinkaInfo').style.display = 'none'; // lozinka se ne mijenja ovdje
   document.getElementById('pacijentNapomena').value = p.napomena || '';
 
   const fizioGroup = document.getElementById('pacijentFizioterapeutGroup');
@@ -520,10 +627,10 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
 
   // ===== NOVI PACIJENT =====
   const email = document.getElementById('pacijentEmail').value.trim();
-  const lozinka = document.getElementById('pacijentLozinka').value;
-
-  if (!ime || !email || !lozinka) { showToast('Popunite sva polja', 'error'); return; }
-  if (lozinka.length < 6) { showToast('Lozinka mora imati min. 6 znakova', 'error'); return; }
+  if (!ime) { showToast('Unesite ime', 'error'); return; }
+  const emailGreska = provjeriEmail(email);
+  if (emailGreska) { showToast(emailGreska, 'error'); return; }
+  const lozinka = generirajLozinku();
 
   try {
     const secondaryApp = initializeApp(firebaseConfig, 'secondary-pac-' + Date.now());
@@ -538,13 +645,19 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
       kreiran: new Date().toISOString()
     });
 
-    await posaljiDobrodoslicuPacijentu(ime, email, lozinka);
+    const poslano = await posaljiPristupnePodatke(ime, email, lozinka,
+      'U aplikaciji ćete pronaći svoj plan vježbi s video uputama. Lozinku čuvajte na sigurnom.');
 
     closeModal('modalPacijent');
     await loadPacijenti();
-    showToast('Pacijent dodan! Email s podacima poslan.', 'success');
+    if (poslano) {
+      showToast('Pacijent dodan! Pristupni podaci poslani na email.', 'success');
+    } else {
+      prikaziPristupnePodatke(email, lozinka,
+        'Pacijent je dodan, ali email nije poslan. Pošaljite mu ove podatke za prijavu.');
+    }
   } catch(e) {
-    showToast(e.code === 'auth/email-already-in-use' ? 'Email je već u upotrebi' : 'Greška: ' + e.message, 'error');
+    showToast(porukaGreskeRegistracije(e), 'error');
   }
 });
 
