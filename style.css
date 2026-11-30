@@ -989,3 +989,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .privola-stavka a { color: var(--teal-dark); }
 .privola-napomena { font-size: .78rem; color: var(--grey-mid); margin: 4px 0 16px; }
 #prihvatiPrivoluBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ===== Rezervna poveznica za video ===== */
+.video-vanjski { text-align: center; margin: 10px 0 0; font-size: .82rem; }
+.video-vanjski a { color: var(--teal-dark); }

@@ -1444,13 +1444,21 @@ function renderKalendar(planovi) {
 window.playVideo = function(url, title) {
   document.getElementById('modalVideoTitle').textContent = title;
   document.getElementById('videoIframe').src = getEmbedUrl(url);
+  const link = document.getElementById('videoVanjskiLink');
+  if (link) link.href = url;
   openModal('modalVideo');
 }
+function getYoutubeId(url) {
+  // watch?v=, watch?...&v=, youtu.be/, shorts/, embed/, live/ (i m.youtube.com)
+  const m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
 function getEmbedUrl(url) {
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}?autoplay=1`;
-  const vi = url.match(/vimeo\.com\/(\d+)/);
-  if (vi) return `https://player.vimeo.com/video/${vi[1]}?autoplay=1`;
+  const yt = getYoutubeId(url);
+  // youtube-nocookie: YouTube bez kolačića za praćenje, ne traži zaseban pristanak (consent.youtube.com) koji Firefox blokira
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+  const vi = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vi) return `https://player.vimeo.com/video/${vi[1]}?autoplay=1&dnt=1`;
   return url;
 }
 document.getElementById('closeVideoBtn')?.addEventListener('click', () => {
