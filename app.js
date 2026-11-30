@@ -82,7 +82,7 @@ async function loadUserData(uid) {
     const admin = await getDoc(doc(db, 'superadmini', uid));
     if (admin.exists()) {
       currentUserRole = 'superadmin';
-      currentUserData = { id: uid, ...admin.data() };
+      currentUserData = { ...admin.data(), id: uid };
       showApp('superadmin');
       return;
     }
@@ -90,7 +90,7 @@ async function loadUserData(uid) {
     const fizio = await getDoc(doc(db, 'fizioterapeuti', uid));
     if (fizio.exists()) {
       currentUserRole = 'fizioterapeut';
-      currentUserData = { id: uid, ...fizio.data() };
+      currentUserData = { ...fizio.data(), id: uid };
       showApp('fizioterapeut');
       return;
     }
@@ -98,7 +98,7 @@ async function loadUserData(uid) {
     const pacijent = await getDoc(doc(db, 'pacijenti', uid));
     if (pacijent.exists()) {
       currentUserRole = 'pacijent';
-      currentUserData = { id: uid, ...pacijent.data() };
+      currentUserData = { ...pacijent.data(), id: uid };
       showApp('pacijent');
       return;
     }
@@ -193,7 +193,7 @@ function showView(name) {
 // ===== SUPER-ADMIN: FIZIOTERAPEUTI =====
 async function loadFizioterapeuti() {
   const snap = await getDocs(collection(db, 'fizioterapeuti'));
-  allFizioterapeuti = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  allFizioterapeuti = snap.docs.map(d => ({ ...d.data(), id: d.id }));
   renderFizioterapeuti();
 }
 
@@ -290,12 +290,23 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
   }
 });
 
+function showDeleteError(e) {
+  console.error('Brisanje nije uspjelo:', e);
+  if (e.code === 'permission-denied') {
+    showToast('Nemate dozvolu za brisanje (Firestore pravila)', 'error');
+  } else {
+    showToast('Greška: ' + e.message, 'error');
+  }
+}
+
 window.deleteFizioterapeut = async function(id) {
   if (!confirm('Obrisati fizioterapeuta? Njegovi pacijenti i vježbe ostat će u sustavu, ali će izgubiti dodijeljenog fizioterapeuta.')) return;
-  await deleteDoc(doc(db, 'fizioterapeuti', id));
-  closeModal('modalFizioterapeutDetalji');
-  await loadFizioterapeuti();
-  showToast('Fizioterapeut obrisan');
+  try {
+    await deleteDoc(doc(db, 'fizioterapeuti', id));
+    closeModal('modalFizioterapeutDetalji');
+    await loadFizioterapeuti();
+    showToast('Fizioterapeut obrisan');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== SUPER-ADMIN: DETALJI FIZIOTERAPEUTA =====
@@ -312,7 +323,7 @@ window.openFizioterapeutDetalji = async function(id) {
       getDocs(query(collection(db, 'pacijenti'), where('fizioterapeutId', '==', id))),
       getDocs(query(collection(db, 'vjezbe'), where('fizioterapeutId', '==', id)))
     ]);
-    const pacijenti = pacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const pacijenti = pacSnap.docs.map(d => ({ ...d.data(), id: d.id }));
     const vjezbeBroj = vjezSnap.size;
 
     document.getElementById('fizioterapeutDetaljiContent').innerHTML = `
@@ -348,7 +359,7 @@ window.openFizioterapeutDetalji = async function(id) {
 // ===== SUPER-ADMIN: SVI PACIJENTI =====
 async function loadSviPacijenti() {
   const snap = await getDocs(collection(db, 'pacijenti'));
-  allPacijenti = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  allPacijenti = snap.docs.map(d => ({ ...d.data(), id: d.id }));
   if (allFizioterapeuti.length === 0) await loadFizioterapeuti();
   renderSviPacijenti();
 }
@@ -386,7 +397,7 @@ function renderSviPacijenti() {
 async function loadPacijenti() {
   try {
     const snap = await getDocs(collection(db, 'pacijenti'));
-    allPacijenti = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    allPacijenti = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     if (allFizioterapeuti.length === 0) await loadFizioterapeuti();
     renderPacijenti(allPacijenti);
   } catch(e) { showToast('Greška pri učitavanju', 'error'); }
@@ -556,7 +567,7 @@ window.deletePacijent = async function(id) {
     else await loadPacijenti();
     showToast('Pacijent i svi povezani podaci obrisani');
   } catch(e) {
-    showToast('Greška: ' + e.message, 'error');
+    showDeleteError(e);
   }
 }
 
@@ -575,8 +586,8 @@ window.openPacijentDetalji = async function(pacijentId) {
     const q = query(collection(db, 'planovi'), where('pacijentId', '==', pacijentId));
     const ocjeneQ = query(collection(db, 'ocjene'), where('pacijentId', '==', pacijentId));
     const [snap, ocjeneSnap] = await Promise.all([getDocs(q), getDocs(ocjeneQ)]);
-    const planovi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const ocjene = ocjeneSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    const planovi = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    const ocjene = ocjeneSnap.docs.map(d => ({ ...d.data(), id: d.id }))
       .sort((a, b) => (b.kreirano || '').localeCompare(a.kreirano || ''));
 
     document.getElementById('pacijentDetaljiContent').innerHTML = `
@@ -639,7 +650,7 @@ async function loadVjezbe() {
   try {
     // Shared biblioteka — sve vježbe svih fizioterapeuta
     const snap = await getDocs(collection(db, 'vjezbe'));
-    allVjezbe = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    allVjezbe = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     if (allFizioterapeuti.length === 0) await loadFizioterapeuti();
     if (allKategorije.length === 0) await loadKategorije();
     renderVjezbe(allVjezbe);
@@ -834,9 +845,11 @@ document.getElementById('saveVjezbaBtn')?.addEventListener('click', async () => 
 
 window.deleteVjezba = async function(id) {
   if (!confirm('Obrisati vježbu?')) return;
-  await deleteDoc(doc(db, 'vjezbe', id));
-  await loadVjezbe();
-  showToast('Vježba obrisana');
+  try {
+    await deleteDoc(doc(db, 'vjezbe', id));
+    await loadVjezbe();
+    showToast('Vježba obrisana');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== PLANOVI =====
@@ -844,7 +857,7 @@ async function loadPlanovi() {
   try {
     // Fizioterapeut vidi sve planove u klinici
     const snap = await getDocs(collection(db, 'planovi'));
-    allPlanovi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    allPlanovi = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     if (allPacijenti.length === 0) await loadPacijenti();
     renderPlanovi(allPlanovi);
   } catch(e) { showToast('Greška pri učitavanju planova', 'error'); }
@@ -880,7 +893,7 @@ document.getElementById('addPlanBtn')?.addEventListener('click', () => openNoviP
 window.editPlan = async function(planId) {
   const snap = await getDoc(doc(db, 'planovi', planId));
   if (!snap.exists()) return;
-  openNoviPlan(snap.data().pacijentId, { id: planId, ...snap.data() });
+  openNoviPlan(snap.data().pacijentId, { ...snap.data(), id: planId });
 }
 
 function openNoviPlan(pacijentId = null, existingPlan = null) {
@@ -1005,10 +1018,12 @@ document.getElementById('savePlanBtn')?.addEventListener('click', async () => {
 
 window.deletePlan = async function(id) {
   if (!confirm('Obrisati plan?')) return;
-  await deleteDoc(doc(db, 'planovi', id));
-  closeModal('modalPacijentDetalji');
-  await loadPlanovi();
-  showToast('Plan obrisan');
+  try {
+    await deleteDoc(doc(db, 'planovi', id));
+    closeModal('modalPacijentDetalji');
+    await loadPlanovi();
+    showToast('Plan obrisan');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== MOJ PLAN (pacijent) =====
@@ -1019,7 +1034,7 @@ async function loadMojPlan() {
     if (allKategorije.length === 0) await loadKategorije();
     const q = query(collection(db, 'planovi'), where('pacijentId', '==', currentUser.uid));
     const snap = await getDocs(q);
-    const planovi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const planovi = snap.docs.map(d => ({ ...d.data(), id: d.id }));
     if (planovi.length === 0) {
       container.innerHTML = `<div class="moj-plan-empty"><div class="icon"><svg viewBox="0 0 24 24"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg></div><p>Vaš fizioterapeut još nije dodijelio plan vježbanja.</p></div>`;
       document.getElementById('kalendarWrap').innerHTML = '';
@@ -1033,7 +1048,7 @@ async function loadMojPlan() {
     for (const vid of sveVjezbeIds) {
       if (!vid) continue;
       const vSnap = await getDoc(doc(db, 'vjezbe', vid));
-      if (vSnap.exists()) vjezbeMap[vid] = { id: vid, ...vSnap.data() };
+      if (vSnap.exists()) vjezbeMap[vid] = { ...vSnap.data(), id: vid };
     }
 
     // Dohvati fizioterapeuta
@@ -1047,7 +1062,7 @@ async function loadMojPlan() {
     const ocjeneSnap = await getDocs(query(collection(db, 'ocjene'), where('pacijentId', '==', currentUser.uid)));
     const ocjeneMap = {};
     ocjeneSnap.docs.forEach(d => {
-      const o = { id: d.id, ...d.data() };
+      const o = { ...d.data(), id: d.id };
       const key = `${o.planId}_${o.vjezbaId}`;
       if (!ocjeneMap[key]) ocjeneMap[key] = [];
       ocjeneMap[key].push(o);
