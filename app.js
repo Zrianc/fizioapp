@@ -1,6 +1,7 @@
 // ===== FIZIOAPP - app.js (Multi-role) =====
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -15,6 +16,20 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const obrisiKorisnikaFn = httpsCallable(getFunctions(app, 'europe-west1'), 'obrisiKorisnika');
+
+// Briše račun za prijavu (Firebase Authentication) preko Cloud Functiona.
+// Vraća true ako je obrisan, false ako funkcija nije dostupna (tada račun treba obrisati ručno u konzoli).
+async function obrisiRacunZaPrijavu(uid, uloga) {
+  try {
+    await obrisiKorisnikaFn({ uid, uloga });
+    return true;
+  } catch (e) {
+    console.error('Brisanje računa za prijavu nije uspjelo:', e);
+    if (e.code === 'functions/permission-denied') throw { code: 'permission-denied', message: e.message };
+    return false;
+  }
+}
 
 // ===== EMAILJS (slanje emaila novim pacijentima) =====
 // 1. Napravi besplatan račun na https://www.emailjs.com
@@ -411,10 +426,12 @@ function showDeleteError(e) {
 window.deleteFizioterapeut = async function(id) {
   if (!confirm('Obrisati fizioterapeuta? Njegovi pacijenti i vježbe ostat će u sustavu, ali će izgubiti dodijeljenog fizioterapeuta.')) return;
   try {
+    const racunObrisan = await obrisiRacunZaPrijavu(id, 'fizioterapeut');
     await deleteDoc(doc(db, 'fizioterapeuti', id));
     closeModal('modalFizioterapeutDetalji');
     await loadFizioterapeuti();
-    showToast('Fizioterapeut obrisan');
+    if (racunObrisan) showToast('Fizioterapeut obrisan', 'success');
+    else showToast('Fizioterapeut obrisan iz aplikacije. Račun za prijavu obrišite ručno u Firebase konzoli.', 'error');
   } catch(e) { showDeleteError(e); }
 }
 
@@ -664,7 +681,10 @@ document.getElementById('savePacijentBtn')?.addEventListener('click', async () =
 window.deletePacijent = async function(id) {
   if (!confirm('Obrisati pacijenta? Ova radnja će trajno obrisati i sve njegove planove vježbanja te ocjene boli. Ne može se poništiti.')) return;
   try {
-    // Prvo obriši sve povezane planove i ocjene boli (inače ostaju nedostupni "siročad" zapisi u bazi)
+    // Račun za prijavu briše se prvi, dok zapis pacijenta još postoji (funkcija po njemu provjerava dozvolu)
+    const racunObrisan = await obrisiRacunZaPrijavu(id, 'pacijent');
+
+    // Zatim obriši sve povezane planove i ocjene boli (inače ostaju nedostupni "siročad" zapisi u bazi)
     const [planoviSnap, ocjeneSnap] = await Promise.all([
       getDocs(query(collection(db, 'planovi'), where('pacijentId', '==', id))),
       getDocs(query(collection(db, 'ocjene'), where('pacijentId', '==', id)))
@@ -678,7 +698,8 @@ window.deletePacijent = async function(id) {
     closeModal('modalPacijentDetalji');
     if (currentUserRole === 'superadmin') await loadSviPacijenti();
     else await loadPacijenti();
-    showToast('Pacijent i svi povezani podaci obrisani');
+    if (racunObrisan) showToast('Pacijent i svi povezani podaci obrisani', 'success');
+    else showToast('Pacijent obrisan iz aplikacije. Račun za prijavu obrišite ručno u Firebase konzoli.', 'error');
   } catch(e) {
     showDeleteError(e);
   }
