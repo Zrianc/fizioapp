@@ -26,7 +26,8 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
     match /pacijenti/{userId} {
-      allow read: if isSignedIn();
+      // Pacijent vidi samo sebe; osoblje vidi sve pacijente
+      allow read: if isStaff() || (isSignedIn() && request.auth.uid == userId);
       allow create: if isFizioterapeut() || isSuperAdmin();
       allow update: if isStaff();
       allow delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
@@ -41,7 +42,8 @@ service cloud.firestore {
       allow write: if isStaff();
     }
     match /planovi/{planId} {
-      allow read: if isSignedIn();
+      // Pacijent vidi samo svoje planove; osoblje vidi sve
+      allow read: if isStaff() || (isSignedIn() && request.auth.uid == resource.data.pacijentId);
       allow create: if isFizioterapeut();
       allow update, delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
     }
