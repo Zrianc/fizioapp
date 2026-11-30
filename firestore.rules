@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isSuperAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/superadmini/$(request.auth.uid));
+    }
+    function isFizioterapeut() {
+      return isSignedIn() && exists(/databases/$(database)/documents/fizioterapeuti/$(request.auth.uid));
+    }
+    function isStaff() {
+      return isSuperAdmin() || isFizioterapeut();
+    }
+
+    match /superadmini/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+    match /fizioterapeuti/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow delete: if isSuperAdmin();
+    }
+    match /pacijenti/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isFizioterapeut() || isSuperAdmin();
+      allow update: if isStaff();
+      allow delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
+    }
+    match /vjezbe/{vjezbaId} {
+      allow read: if isSignedIn();
+      allow create: if isStaff();
+      allow update, delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
+    }
+    match /kategorije/{kategorijaId} {
+      allow read: if isSignedIn();
+      allow write: if isStaff();
+    }
+    match /planovi/{planId} {
+      allow read: if isSignedIn();
+      allow create: if isFizioterapeut();
+      allow update, delete: if isSignedIn() && (request.auth.uid == resource.data.fizioterapeutId || isSuperAdmin());
+    }
+    match /ocjene/{ocjenaId} {
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.pacijentId;
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.pacijentId || isStaff());
+      allow update: if false;
+      // Brisanje ocjena potrebno je pri brisanju pacijenta (superadmin ili njegov fizioterapeut)
+      allow delete: if isStaff();
+    }
+  }
+}

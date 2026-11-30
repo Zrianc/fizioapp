@@ -290,12 +290,23 @@ document.getElementById('saveFizioterapeutBtn')?.addEventListener('click', async
   }
 });
 
+function showDeleteError(e) {
+  console.error('Brisanje nije uspjelo:', e);
+  if (e.code === 'permission-denied') {
+    showToast('Nemate dozvolu za brisanje (Firestore pravila)', 'error');
+  } else {
+    showToast('Greška: ' + e.message, 'error');
+  }
+}
+
 window.deleteFizioterapeut = async function(id) {
   if (!confirm('Obrisati fizioterapeuta? Njegovi pacijenti i vježbe ostat će u sustavu, ali će izgubiti dodijeljenog fizioterapeuta.')) return;
-  await deleteDoc(doc(db, 'fizioterapeuti', id));
-  closeModal('modalFizioterapeutDetalji');
-  await loadFizioterapeuti();
-  showToast('Fizioterapeut obrisan');
+  try {
+    await deleteDoc(doc(db, 'fizioterapeuti', id));
+    closeModal('modalFizioterapeutDetalji');
+    await loadFizioterapeuti();
+    showToast('Fizioterapeut obrisan');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== SUPER-ADMIN: DETALJI FIZIOTERAPEUTA =====
@@ -556,7 +567,7 @@ window.deletePacijent = async function(id) {
     else await loadPacijenti();
     showToast('Pacijent i svi povezani podaci obrisani');
   } catch(e) {
-    showToast('Greška: ' + e.message, 'error');
+    showDeleteError(e);
   }
 }
 
@@ -834,9 +845,11 @@ document.getElementById('saveVjezbaBtn')?.addEventListener('click', async () => 
 
 window.deleteVjezba = async function(id) {
   if (!confirm('Obrisati vježbu?')) return;
-  await deleteDoc(doc(db, 'vjezbe', id));
-  await loadVjezbe();
-  showToast('Vježba obrisana');
+  try {
+    await deleteDoc(doc(db, 'vjezbe', id));
+    await loadVjezbe();
+    showToast('Vježba obrisana');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== PLANOVI =====
@@ -1005,10 +1018,12 @@ document.getElementById('savePlanBtn')?.addEventListener('click', async () => {
 
 window.deletePlan = async function(id) {
   if (!confirm('Obrisati plan?')) return;
-  await deleteDoc(doc(db, 'planovi', id));
-  closeModal('modalPacijentDetalji');
-  await loadPlanovi();
-  showToast('Plan obrisan');
+  try {
+    await deleteDoc(doc(db, 'planovi', id));
+    closeModal('modalPacijentDetalji');
+    await loadPlanovi();
+    showToast('Plan obrisan');
+  } catch(e) { showDeleteError(e); }
 }
 
 // ===== MOJ PLAN (pacijent) =====
